@@ -1,0 +1,51 @@
+# MacOS
+.DS_Store
+Thumbs.db
+
+# Composer
+vendor/
+/auth.json
+
+# NPM
+node_modules/
+/.npmrc
+
+# Environment
+.env
+.env.backup
+.env.production
+
+# Editors
+.idea/
+.zed/
+.vscode/
+.phpactor.json
+
+# Caches
+.phpunit.cache/
+.php-cs-fixer.cache
+
+# Log files
+*.log
+
+# Storage
+/storage/*.key
+/storage/benchmarks/*.md
+!/storage/benchmarks/.gitkeep
+
+# Agents (share guidelines and skills via .ai directory in Laravel Boost instead)
+.agents/
+.claude/
+.codex/
+.pi/
+.cursor/
+.gemini/
+.github/skills/
+.junie/
+.mcp.json
+boost.json
+opencode.json
+skills-lock.json
+AGENTS.md
+CLAUDE.md
+GEMINI.md

@@ -1,0 +1,109 @@
+name: spoolrail-benchmarks
+
+services:
+    rabbitmq1:
+        image: rabbitmq:4.3.3-management
+        hostname: rabbitmq1
+        environment: &rabbitmq-environment
+            RABBITMQ_DEFAULT_PASS: benchmark
+            RABBITMQ_DEFAULT_USER: benchmark
+            RABBITMQ_ERLANG_COOKIE: spoolrail-benchmarks-cluster
+        ports:
+            - "${BENCHMARK_RABBITMQ_PORT:-5673}:5672"
+            - "${BENCHMARK_RABBITMQ_MANAGEMENT_PORT:-15673}:15672"
+        volumes:
+            - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+        healthcheck: &rabbitmq-healthcheck
+            test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+            interval: 5s
+            timeout: 5s
+            retries: 24
+        stop_grace_period: 30s
+
+    rabbitmq2:
+        image: rabbitmq:4.3.3-management
+        hostname: rabbitmq2
+        environment: *rabbitmq-environment
+        volumes:
+            - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+        healthcheck: *rabbitmq-healthcheck
+        stop_grace_period: 30s
+
+    rabbitmq3:
+        image: rabbitmq:4.3.3-management
+        hostname: rabbitmq3
+        environment: *rabbitmq-environment
+        volumes:
+            - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+        healthcheck: *rabbitmq-healthcheck
+        stop_grace_period: 30s
+
+    redis:
+        image: redis:8.2.1-alpine
+        ports:
+            - "${BENCHMARK_REDIS_PORT:-6380}:6379"
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 2s
+            timeout: 2s
+            retries: 30
+        stop_grace_period: 10s
+
+    mysql:
+        image: mysql:8.4
+        environment:
+            MYSQL_DATABASE: benchmarks
+            MYSQL_USER: benchmarks
+            MYSQL_PASSWORD: benchmarks
+            MYSQL_ROOT_PASSWORD: benchmarks
+        ports:
+            - "${DB_PORT:-3309}:3306"
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "mysqladmin",
+                    "ping",
+                    "-h",
+                    "127.0.0.1",
+                    "-u",
+                    "root",
+                    "-pbenchmarks",
+                ]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+        stop_grace_period: 30s
+
+    aws:
+        image: ministackorg/ministack:1.4.14
+        ports:
+            - "${BENCHMARK_AWS_PORT:-4567}:4566"
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "python",
+                    "-c",
+                    "import urllib.request; urllib.request.urlopen('http://localhost:4566/_ministack/health')",
+                ]
+            interval: 2s
+            timeout: 3s
+            retries: 30
+        stop_grace_period: 10s
+
+    pubsub:
+        image: gcr.io/google.com/cloudsdktool/google-cloud-cli:579.0.0-emulators
+        command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=spoolrail
+        ports:
+            - "${BENCHMARK_PUBSUB_PORT:-8086}:8085"
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "curl -fsS http://localhost:8085/v1/projects/spoolrail/topics",
+                ]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+        stop_grace_period: 10s
