@@ -47,6 +47,7 @@ test('provisions and cleans up isolated pubsub project resources while keeping e
         'subscriptions' => 2,
         'message_ordering' => true,
         'exactly_once' => false,
+        'receive_batch_size' => 100,
     ]);
     $adapter->cleanupEnvironment($context);
 
@@ -66,6 +67,7 @@ test('provisions and cleans up isolated pubsub project resources while keeping e
         'SPOOLRAIL_GOOGLE_PUBSUB_ENDPOINT' => '',
         'SPOOLRAIL_PUBSUB_MESSAGE_ORDERING' => 'true',
         'SPOOLRAIL_PUBSUB_EXACTLY_ONCE' => 'false',
+        'SPOOLRAIL_PUBSUB_RECEIVE_BATCH_SIZE' => '100',
     ]);
     expect(config('spoolrail.connections.pubsub.endpoint'))->toBeNull();
     expect(config('spoolrail.connections.pubsub.credentials'))->toBeNull();

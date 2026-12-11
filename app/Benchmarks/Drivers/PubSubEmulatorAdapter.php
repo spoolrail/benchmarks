@@ -78,6 +78,11 @@ class PubSubEmulatorAdapter implements DriverAdapter
         $exactlyOnce = array_key_exists('exactly_once', $options)
             ? (bool) $options['exactly_once']
             : (bool) $this->config->get('spoolrail.connections.pubsub.exactly_once', true);
+        $receiveBatchSize = $this->positiveIntOption(
+            $options,
+            'receive_batch_size',
+            $this->config->integer('spoolrail.connections.pubsub.receive_batch_size', 10),
+        );
         $subscriptions = $this->positiveIntOption($options, 'subscriptions', 1);
         $activeSubscriptions = $this->nonNegativeIntOption($options, 'active_subscriptions', $subscriptions);
         $captureHandoffs = ($options['capture_handoffs'] ?? false) === true;
@@ -121,6 +126,7 @@ class PubSubEmulatorAdapter implements DriverAdapter
             emulatorHost: $emulatorHost,
             messageOrdering: $messageOrdering,
             exactlyOnce: $exactlyOnce,
+            receiveBatchSize: $receiveBatchSize,
             subscriptions: $subscriptions,
             activeSubscriptions: $activeSubscriptions,
             captureHandoffs: $captureHandoffs,
@@ -345,6 +351,7 @@ class PubSubEmulatorAdapter implements DriverAdapter
         string $emulatorHost,
         bool $messageOrdering = true,
         bool $exactlyOnce = true,
+        int $receiveBatchSize = 10,
         int $subscriptions = 1,
         int $activeSubscriptions = 1,
         bool $captureHandoffs = false,
@@ -359,6 +366,7 @@ class PubSubEmulatorAdapter implements DriverAdapter
             'SPOOLRAIL_GOOGLE_PUBSUB_ENDPOINT' => '',
             'SPOOLRAIL_PUBSUB_MESSAGE_ORDERING' => $messageOrdering ? 'true' : 'false',
             'SPOOLRAIL_PUBSUB_EXACTLY_ONCE' => $exactlyOnce ? 'true' : 'false',
+            'SPOOLRAIL_PUBSUB_RECEIVE_BATCH_SIZE' => (string) $receiveBatchSize,
             'SPOOLRAIL_CONSUMER_PROCESSES' => (string) $processes,
             'SPOOLRAIL_BENCHMARK_SUBSCRIPTIONS' => (string) $subscriptions,
             'SPOOLRAIL_BENCHMARK_ACTIVE_SUBSCRIPTIONS' => (string) $activeSubscriptions,

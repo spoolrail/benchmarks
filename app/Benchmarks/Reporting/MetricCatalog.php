@@ -11,7 +11,9 @@ final class MetricCatalog
      */
     private const array EXACT_LABELS = [
         'consume_php_cpu_us_per_msg' => 'Consumer PHP CPU per message',
+        'consume_http_calls_per_1k' => 'Consumer HTTP requests per 1,000 messages',
         'publish_php_cpu_us_per_msg' => 'Publisher PHP CPU per message',
+        'publish_http_calls_per_1k' => 'Publisher HTTP requests per 1,000 messages',
         'http_calls_per_1k' => 'HTTP requests per 1,000 messages',
         'worker_memory_mib' => 'Worker memory',
         'handoffs_per_second' => 'Handoff throughput',
@@ -118,7 +120,9 @@ final class MetricCatalog
             'publish_latency_p95_ms' => 'Publish latency, 95th percentile',
             'publish_throughput_msg_s' => 'Publish throughput',
             'consume_php_cpu_us_per_msg' => 'Consumer PHP CPU per message',
+            'consume_http_calls_per_1k' => 'Consumer HTTP requests per 1,000 messages',
             'publish_php_cpu_us_per_msg' => 'Publisher PHP CPU per message',
+            'publish_http_calls_per_1k' => 'Publisher HTTP requests per 1,000 messages',
             'http_calls_per_1k' => 'HTTP requests per 1,000 messages',
             'worker_memory_mib' => 'Worker memory',
             default => self::humanizeFallback($metric),

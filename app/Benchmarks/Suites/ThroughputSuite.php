@@ -13,6 +13,7 @@ use App\Benchmarks\Core\VerificationGate;
 use App\Benchmarks\Core\VerificationReport;
 use App\Benchmarks\Core\Workload;
 use App\Benchmarks\Drivers\DriverAdapter;
+use App\Benchmarks\Drivers\HttpCountingProxy;
 use App\Benchmarks\Drivers\SpoolrailProcess;
 use App\Benchmarks\Environment\ContainerTelemetry;
 use App\Benchmarks\Environment\EnvironmentInspector;
@@ -42,7 +43,7 @@ class ThroughputSuite implements BenchmarkSuite
 
     private const int EMULATOR_PUBLISH_SAMPLES = 200;
 
-    private const int EMULATOR_CONSUME_BACKLOG = 300;
+    private const int EMULATOR_CONSUME_BACKLOG = 1_000;
 
     public function __construct(
         private readonly Application $app,
@@ -432,58 +433,72 @@ class ThroughputSuite implements BenchmarkSuite
                         : self::EMULATOR_CONSUME_BACKLOG;
 
                     $seeded = $adapter->seedBacklog($consumeContext, Workload::TOPIC, $targetConsume, $payloadBytes);
-                    $env = SuiteSupport::subprocessEnv($config, $consumeContext);
+                    [$upstreamHost, $upstreamPort] = $this->resolveEmulatorUpstream($config->driver, $consumeContext);
+                    $proxy = HttpCountingProxy::start($upstreamHost, $upstreamPort, $this->app->basePath());
 
-                    $process = SpoolrailProcess::start(
-                        ['spoolrail', Workload::SUBSCRIPTION, '--no-interaction'],
-                        $env,
-                        $config->opcacheCli,
-                        $config->jit,
-                        $this->app->basePath(),
-                    );
+                    $proxyOverride = match ($config->driver) {
+                        Driver::PubSub => ['PUBSUB_EMULATOR_HOST' => $proxy->hostPort()],
+                        Driver::SnsSqs => ['SPOOLRAIL_AWS_ENDPOINT' => $proxy->url()],
+                        default => [],
+                    };
+                    $env = SuiteSupport::subprocessEnv($config, $consumeContext, $proxyOverride);
 
                     $workerAlive = true;
                     $strayDetected = false;
+                    $consumeHttpCalls = 0;
 
                     try {
-                        $process->waitForQueueHandoff($backend, $queueName, 1, 30.0);
+                        $process = SpoolrailProcess::start(
+                            ['spoolrail', Workload::SUBSCRIPTION, '--no-interaction'],
+                            $env,
+                            $config->opcacheCli,
+                            $config->jit,
+                            $this->app->basePath(),
+                        );
 
-                        // Capture baseline worker CPU before measuring main drain.
-                        $beforeSnapshot = $process->snapshot(capturePhysicalMemory: false);
-                        $startCount = $backend->queueLength($queueName);
-                        $containerCpuBefore = SuiteSupport::sumContainerCpuSeconds($this->containerTelemetry, $containerNames);
+                        try {
+                            $process->waitForQueueHandoff($backend, $queueName, 1, 30.0);
 
-                        $deadline = hrtime(true) + $config->durationSeconds * 1_000_000_000;
-                        $currentCount = $startCount;
+                            // Capture baseline worker CPU before measuring main drain.
+                            $beforeSnapshot = $process->snapshot(capturePhysicalMemory: false);
+                            $startCount = $backend->queueLength($queueName);
+                            $containerCpuBefore = SuiteSupport::sumContainerCpuSeconds($this->containerTelemetry, $containerNames);
 
-                        while ($currentCount < $seeded && hrtime(true) < $deadline) {
-                            if (! $process->isRunning()) {
-                                $workerAlive = false;
-                                break;
+                            $deadline = hrtime(true) + $config->durationSeconds * 1_000_000_000;
+                            $currentCount = $startCount;
+
+                            while ($currentCount < $seeded && hrtime(true) < $deadline) {
+                                if (! $process->isRunning()) {
+                                    $workerAlive = false;
+                                    break;
+                                }
+
+                                $nextCount = $backend->queueLength($queueName);
+                                if ($nextCount < $currentCount) {
+                                    $strayDetected = true;
+                                }
+                                $currentCount = $nextCount;
+
+                                if ($currentCount >= $seeded) {
+                                    break;
+                                }
+
+                                usleep(20_000);
                             }
 
-                            $nextCount = $backend->queueLength($queueName);
-                            if ($nextCount < $currentCount) {
-                                $strayDetected = true;
-                            }
-                            $currentCount = $nextCount;
-
-                            if ($currentCount >= $seeded) {
-                                break;
-                            }
-
-                            usleep(20_000);
+                            $afterCpuSnapshot = $process->snapshot(capturePhysicalMemory: false);
+                            $containerCpuAfter = SuiteSupport::sumContainerCpuSeconds($this->containerTelemetry, $containerNames);
+                            $afterMemorySnapshot = $process->snapshot(capturePhysicalMemory: true);
+                            $logDelta = $process->laravelLogDeltaBytes();
+                        } finally {
+                            $stopResult = $process->stopGracefully(15.0);
                         }
-
-                        $afterCpuSnapshot = $process->snapshot(capturePhysicalMemory: false);
-                        $containerCpuAfter = SuiteSupport::sumContainerCpuSeconds($this->containerTelemetry, $containerNames);
-                        $afterMemorySnapshot = $process->snapshot(capturePhysicalMemory: true);
-                        $logDelta = $process->laravelLogDeltaBytes();
                     } finally {
-                        $stopResult = $process->stopGracefully(15.0);
+                        $consumeHttpCalls = $proxy->stop();
                     }
 
                     $consumed = max(0, $currentCount - $startCount);
+                    $consumeRpcsPer1k = $currentCount > 0 ? ($consumeHttpCalls / $currentCount) * 1_000.0 : 0.0;
                     $workerCpuUs = $afterCpuSnapshot->workers() !== []
                         ? $afterCpuSnapshot->workerCpuDeltaMicroseconds($beforeSnapshot)
                         : $afterCpuSnapshot->cpuDeltaMicroseconds($beforeSnapshot);
@@ -526,13 +541,14 @@ class ThroughputSuite implements BenchmarkSuite
                         ? VerificationGate::pass("run{$runIndex}.{$payloadLabel}.no_stray_queue_worker", 'Redis queue length stayed monotonic.')
                         : VerificationGate::fail("run{$runIndex}.{$payloadLabel}.no_stray_queue_worker", 'Redis queue shrank while no queue worker should be running.');
 
-                    // Record the 4 consolidated emulator client metrics (zero wall-clock throughput, zero duplicate RSS/physical rows).
+                    // Record the consolidated emulator client metrics (zero wall-clock throughput, zero duplicate RSS/physical rows).
                     $metricPrefix = $payloadBytes === 100 ? '' : "{$payloadLabel}.";
                     $workerMemoryBytes = $afterPhysical ?? $afterRss;
 
                     $metrics["{$metricPrefix}consume_php_cpu_us_per_msg"] = SuiteSupport::metric($consumeCpuUsPerMsg, 'µs/msg', false, 'cpu_time', primary: true);
+                    $metrics["{$metricPrefix}consume_http_calls_per_1k"] = SuiteSupport::metric($consumeRpcsPer1k, 'requests/1k', false, 'rpc_count', primary: true);
                     $metrics["{$metricPrefix}publish_php_cpu_us_per_msg"] = SuiteSupport::metric($pubCpuUsPerMsg, 'µs/msg', false, 'cpu_time', primary: true);
-                    $metrics["{$metricPrefix}http_calls_per_1k"] = SuiteSupport::metric($rpcsPer1k, 'requests/1k', false, 'rpc_count', primary: true);
+                    $metrics["{$metricPrefix}publish_http_calls_per_1k"] = SuiteSupport::metric($rpcsPer1k, 'requests/1k', false, 'rpc_count', primary: true);
                     $metrics["{$metricPrefix}worker_memory_mib"] = SuiteSupport::metric(SuiteSupport::bytesToMiB($workerMemoryBytes), 'MiB', false, 'memory', primary: true);
 
                     $details[$payloadLabel] = [
@@ -540,6 +556,7 @@ class ThroughputSuite implements BenchmarkSuite
                         'publish_rpc_count' => $pubResult['rpc_count'],
                         'seeded' => $seeded,
                         'consumed' => $consumed,
+                        'consume_rpc_count' => $consumeHttpCalls,
                         'total_handoffs' => $currentCount,
                     ];
                 } finally {
@@ -961,6 +978,29 @@ class ThroughputSuite implements BenchmarkSuite
         }
 
         return array_values(array_unique($resolved));
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array{0: string, 1: int}
+     */
+    private function resolveEmulatorUpstream(Driver $driver, array $context): array
+    {
+        if ($driver === Driver::PubSub) {
+            $hostPort = is_string($context['emulator_host'] ?? null) ? $context['emulator_host'] : '127.0.0.1:8086';
+            $parts = parse_url("http://$hostPort");
+            $host = is_array($parts) && is_string($parts['host'] ?? null) ? $parts['host'] : '127.0.0.1';
+            $port = is_array($parts) && is_int($parts['port'] ?? null) ? $parts['port'] : 8086;
+
+            return [$host, $port];
+        }
+
+        $endpoint = is_string($context['endpoint'] ?? null) ? $context['endpoint'] : 'http://127.0.0.1:4567';
+        $parts = parse_url($endpoint);
+        $host = is_array($parts) && is_string($parts['host'] ?? null) ? $parts['host'] : '127.0.0.1';
+        $port = is_array($parts) && is_int($parts['port'] ?? null) ? $parts['port'] : 4567;
+
+        return [$host, $port];
     }
 
     /**

@@ -89,6 +89,11 @@ class SnsSqsEmulatorAdapter implements DriverAdapter
         $fifo = array_key_exists('fifo', $options)
             ? (bool) $options['fifo']
             : (bool) $this->config->get('spoolrail.connections.snssqs.fifo', true);
+        $receiveBatchSize = $this->positiveIntOption(
+            $options,
+            'receive_batch_size',
+            $this->config->integer('spoolrail.connections.snssqs.receive_batch_size', 10),
+        );
         $subscriptions = $this->positiveIntOption($options, 'subscriptions', 1);
         $activeSubscriptions = $this->nonNegativeIntOption($options, 'active_subscriptions', $subscriptions);
         $captureHandoffs = ($options['capture_handoffs'] ?? false) === true;
@@ -177,6 +182,7 @@ class SnsSqsEmulatorAdapter implements DriverAdapter
             endpoint: $endpoint,
             secret: $secret,
             fifo: $fifo,
+            receiveBatchSize: $receiveBatchSize,
             subscriptions: $subscriptions,
             activeSubscriptions: $activeSubscriptions,
             captureHandoffs: $captureHandoffs,
@@ -421,6 +427,7 @@ class SnsSqsEmulatorAdapter implements DriverAdapter
         string $endpoint,
         string $secret,
         bool $fifo,
+        int $receiveBatchSize = 10,
         int $subscriptions = 1,
         int $activeSubscriptions = 1,
         bool $captureHandoffs = false,
@@ -436,6 +443,7 @@ class SnsSqsEmulatorAdapter implements DriverAdapter
             'SPOOLRAIL_SNSSQS_ACCOUNT_ID' => $accountId,
             'SPOOLRAIL_AWS_ENDPOINT' => $endpoint,
             'SPOOLRAIL_AWS_FIFO' => $fifo ? 'true' : 'false',
+            'SPOOLRAIL_AWS_RECEIVE_BATCH_SIZE' => (string) $receiveBatchSize,
             'SPOOLRAIL_CONSUMER_PROCESSES' => (string) $processes,
             'SPOOLRAIL_BENCHMARK_SUBSCRIPTIONS' => (string) $subscriptions,
             'SPOOLRAIL_BENCHMARK_ACTIVE_SUBSCRIPTIONS' => (string) $activeSubscriptions,
