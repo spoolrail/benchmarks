@@ -31,6 +31,7 @@ test('isolates aws emulator runs with a 12-digit account id and matching subproc
     // --- Act ---
     $context = $adapter->prepareIsolatedEnvironment('aws-run-1', [
         'fifo' => false,
+        'receive_batch_size' => 5,
         'subscriptions' => 4,
         'active_subscriptions' => 2,
         'capture_handoffs' => true,
@@ -47,6 +48,7 @@ test('isolates aws emulator runs with a 12-digit account id and matching subproc
         'AWS_ACCOUNT_ID' => $context['account_id'],
         'SPOOLRAIL_SNSSQS_ACCOUNT_ID' => $context['account_id'],
         'SPOOLRAIL_AWS_FIFO' => 'false',
+        'SPOOLRAIL_AWS_RECEIVE_BATCH_SIZE' => '5',
         'SPOOLRAIL_BENCHMARK_SUBSCRIPTIONS' => '4',
         'SPOOLRAIL_BENCHMARK_ACTIVE_SUBSCRIPTIONS' => '2',
         'BENCHMARK_CAPTURE_HANDOFFS' => 'true',
