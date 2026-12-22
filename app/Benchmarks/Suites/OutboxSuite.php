@@ -79,7 +79,7 @@ class OutboxSuite implements BenchmarkSuite
 
         $notify(sprintf('Checking %s and MySQL outbox availability.', $config->driver->label()));
         $adapter->verifyAvailable();
-        $dbStore->ensureOutboxTable();
+        $dbStore->ensureOutboxTables();
 
         $startedAt = CarbonImmutable::now('UTC')->toIso8601String();
         $cpuCores = $this->environmentInspector->cpuCores();
@@ -832,7 +832,7 @@ class OutboxSuite implements BenchmarkSuite
                 $rows[] = [
                     'connection' => $driver->value,
                     'topic' => Workload::TOPIC,
-                    'message' => json_encode($this->envelope->toArray($message), JSON_THROW_ON_ERROR),
+                    'message' => $this->envelope->encode($message),
                     'headers' => '[]',
                     'ordering_key' => null,
                     'last_error' => null,

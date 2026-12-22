@@ -17,8 +17,7 @@ use Tests\TestCase;
 */
 
 pest()->extend(TestCase::class)
+    ->beforeEach(function (): void {
+        Http::preventStrayRequests();
+    })
     ->in('Feature', 'Unit');
-
-beforeEach(function (): void {
-    Http::preventStrayRequests();
-})->in('Feature', 'Unit');

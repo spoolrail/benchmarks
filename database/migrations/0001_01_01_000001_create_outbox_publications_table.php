@@ -29,10 +29,17 @@ return new class extends Migration
 
             $table->index(['connection', 'topic', 'id']);
         });
+
+        Schema::connection($this->getConnection())->create('outbox_locks', function (Blueprint $table): void {
+            $table->string('name', 64)->primary();
+            $table->string('owner', 64)->nullable();
+            $table->unsignedBigInteger('expires_at');
+        });
     }
 
     public function down(): void
     {
+        Schema::connection($this->getConnection())->dropIfExists('outbox_locks');
         Schema::connection($this->getConnection())->dropIfExists('outbox_publications');
     }
 };
