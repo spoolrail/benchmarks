@@ -37,7 +37,7 @@ class MemoryProbeCommand extends Command
 
         if ($this->option('consumer') === true) {
             $app->make(SpoolrailManager::class)->connection($driver->value);
-            $app->make(SubscriptionConsumer::class)->ensureCanConsume(Workload::SUBSCRIPTION);
+            $app->make(SubscriptionConsumer::class)->ensureCanConsume([Workload::SUBSCRIPTION]);
         }
 
         $this->line('ready');

@@ -445,7 +445,7 @@ class RabbitMqDriverAdapter implements DriverAdapter
     private function confirmBatch(AMQPChannel $channel, ConnectionConfig $config): void
     {
         $channel->publish_batch();
-        $channel->wait_for_pending_acks($config->publisherConfirmTimeout());
+        $channel->wait_for_pending_acks($config->publishTimeout());
     }
 
     private function closeChannelAndConnection(?AMQPChannel $channel, AbstractConnection $connection): void

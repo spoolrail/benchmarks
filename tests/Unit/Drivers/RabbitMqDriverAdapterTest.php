@@ -107,7 +107,7 @@ test('enforces exact classic entry-node and three-member quorum queue placement'
 test('inspects queue ready and unacknowledged counts alongside container cpu telemetry', function (): void {
     // --- Arrange ---
     Http::fake([
-        '*/api/queues/bench-classic-run-1/benchmarks-benchmark-orders' => Http::response([
+        '*/api/queues/bench-classic-run-1/benchmarks--benchmark-orders' => Http::response([
             'messages_ready' => 420,
             'messages_unacknowledged' => 12,
         ]),

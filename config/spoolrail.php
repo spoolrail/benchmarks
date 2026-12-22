@@ -23,7 +23,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | This prefix namespaces receive-side resources owned by this application.
-    | Before consuming or managing subscriptions, choose up to 24 characters
+    | Before consuming or managing subscriptions, choose up to 23 characters
     | from the application's durable identity. It is recommended to keep this
     | value independent of APP_NAME because changing it requires migrating
     | subscriptions.
@@ -60,7 +60,7 @@ return [
             'vhost' => env('RABBITMQ_VHOST', '/'),
             'ca_file' => null,
             'connection_timeout' => 3,
-            'publisher_confirm_timeout' => 60,
+            'publish_timeout' => 10,
             'heartbeat' => 60,
             'prefetch' => (int) env('SPOOLRAIL_RABBITMQ_PREFETCH', 10),
             'management' => [
@@ -149,6 +149,10 @@ return [
         'enabled' => filter_var(env('SPOOLRAIL_OUTBOX', false), FILTER_VALIDATE_BOOL),
         'database_connection' => env('SPOOLRAIL_OUTBOX_DATABASE_CONNECTION', env('DB_CONNECTION', 'mysql')),
         'concurrency' => (int) env('SPOOLRAIL_OUTBOX_CONCURRENCY', 1),
+        'table_names' => [
+            'publications' => 'outbox_publications',
+            'locks' => 'outbox_locks',
+        ],
         'exception_cooldown' => 300,
     ],
 

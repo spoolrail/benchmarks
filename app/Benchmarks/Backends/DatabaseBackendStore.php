@@ -22,6 +22,8 @@ class DatabaseBackendStore implements BackendStore
 
     private const string OUTBOX_TABLE = 'outbox_publications';
 
+    private const string OUTBOX_LOCKS_TABLE = 'outbox_locks';
+
     public function __construct(
         private readonly DatabaseManager $database,
         private readonly RedisManager $redis,
@@ -112,32 +114,39 @@ class DatabaseBackendStore implements BackendStore
         ];
     }
 
-    public function ensureOutboxTable(): void
+    public function ensureOutboxTables(): void
     {
-        $connection = $this->outboxConnection();
+        $schema = $this->outboxConnection()->getSchemaBuilder();
 
-        if ($connection->getSchemaBuilder()->hasTable(self::OUTBOX_TABLE)) {
-            return;
+        if (! $schema->hasTable(self::OUTBOX_TABLE)) {
+            $schema->create(self::OUTBOX_TABLE, static function (Blueprint $table): void {
+                $table->id();
+                $table->string('connection');
+                $table->string('topic', 251);
+                $table->json('message');
+                $table->json('headers');
+                $table->string('ordering_key', 128)->nullable();
+                $table->string('last_error', 500)->nullable();
+                $table->timestamps();
+
+                $table->index(['connection', 'topic', 'id']);
+            });
         }
 
-        $connection->getSchemaBuilder()->create(self::OUTBOX_TABLE, static function (Blueprint $table): void {
-            $table->id();
-            $table->string('connection');
-            $table->string('topic', 251);
-            $table->json('message');
-            $table->json('headers');
-            $table->string('ordering_key', 128)->nullable();
-            $table->string('last_error', 500)->nullable();
-            $table->timestamps();
-
-            $table->index(['connection', 'topic', 'id']);
-        });
+        if (! $schema->hasTable(self::OUTBOX_LOCKS_TABLE)) {
+            $schema->create(self::OUTBOX_LOCKS_TABLE, static function (Blueprint $table): void {
+                $table->string('name', 64)->primary();
+                $table->string('owner', 64)->nullable();
+                $table->unsignedBigInteger('expires_at');
+            });
+        }
     }
 
     public function resetOutbox(): void
     {
-        $this->ensureOutboxTable();
+        $this->ensureOutboxTables();
         $this->clearTable($this->outboxConnection(), self::OUTBOX_TABLE);
+        $this->clearTable($this->outboxConnection(), self::OUTBOX_LOCKS_TABLE);
     }
 
     public function outboxRowCount(): int
@@ -150,7 +159,7 @@ class DatabaseBackendStore implements BackendStore
      */
     public function collectOutboxLimiterProfile(): array
     {
-        $this->ensureOutboxTable();
+        $this->ensureOutboxTables();
 
         $connection = $this->outboxConnection();
         $driverName = $connection->getDriverName();

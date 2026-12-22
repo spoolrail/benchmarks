@@ -80,7 +80,7 @@ test('ensures, resets, counts, and profiles outbox_publications rows', function 
     );
 
     // --- Act ---
-    $store->ensureOutboxTable();
+    $store->ensureOutboxTables();
     app(DatabaseManager::class)->connection('sqlite')->table('outbox_publications')->insert([
         [
             'connection' => 'rabbitmq',
@@ -104,6 +104,12 @@ test('ensures, resets, counts, and profiles outbox_publications rows', function 
         ],
     ]);
 
+    app(DatabaseManager::class)->connection('sqlite')->table('outbox_locks')->insert([
+        'name' => 'publish',
+        'owner' => 'killed-publisher',
+        'expires_at' => time() + 120,
+    ]);
+
     $beforeReset = $store->outboxRowCount();
     $profile = $store->collectOutboxLimiterProfile();
     $store->resetOutbox();
@@ -112,6 +118,7 @@ test('ensures, resets, counts, and profiles outbox_publications rows', function 
     // --- Assert ---
     expect($beforeReset)->toBe(2);
     expect($afterReset)->toBe(0);
+    expect(app(DatabaseManager::class)->connection('sqlite')->table('outbox_locks')->count())->toBe(0);
     expect($profile['backend'])->toBe('database');
     expect($profile['driver'])->toBe('sqlite');
     expect($profile['outbox_table'])->toBe('outbox_publications');

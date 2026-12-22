@@ -56,8 +56,8 @@ test('provisions and cleans up isolated pubsub project resources while keeping e
     expect($context['project_id'])->toBe('bench-run-99');
     expect($context['topics'])->toBe([Workload::TOPIC]);
     expect($context['subscriptions'])->toBe([
-        'benchmarks-benchmark-orders',
-        'benchmarks-benchmark-orders-02',
+        'benchmarks--benchmark-orders',
+        'benchmarks--benchmark-orders-02',
     ]);
     expect($context['env'])->toMatchArray([
         'SPOOLRAIL_CONNECTION' => 'pubsub',
@@ -79,10 +79,10 @@ test('provisions and cleans up isolated pubsub project resources while keeping e
 
     expect($calls)->toBe([
         'PUT /v1/projects/bench-run-99/topics/benchmark-orders',
-        'PUT /v1/projects/bench-run-99/subscriptions/benchmarks-benchmark-orders',
-        'PUT /v1/projects/bench-run-99/subscriptions/benchmarks-benchmark-orders-02',
-        'DELETE /v1/projects/bench-run-99/subscriptions/benchmarks-benchmark-orders',
-        'DELETE /v1/projects/bench-run-99/subscriptions/benchmarks-benchmark-orders-02',
+        'PUT /v1/projects/bench-run-99/subscriptions/benchmarks--benchmark-orders',
+        'PUT /v1/projects/bench-run-99/subscriptions/benchmarks--benchmark-orders-02',
+        'DELETE /v1/projects/bench-run-99/subscriptions/benchmarks--benchmark-orders',
+        'DELETE /v1/projects/bench-run-99/subscriptions/benchmarks--benchmark-orders-02',
         'DELETE /v1/projects/bench-run-99/topics/benchmark-orders',
     ]);
 
