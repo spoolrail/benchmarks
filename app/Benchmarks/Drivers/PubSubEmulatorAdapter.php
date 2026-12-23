@@ -77,11 +77,11 @@ class PubSubEmulatorAdapter implements DriverAdapter
             : (bool) $this->config->get('spoolrail.connections.pubsub.message_ordering', true);
         $exactlyOnce = array_key_exists('exactly_once', $options)
             ? (bool) $options['exactly_once']
-            : (bool) $this->config->get('spoolrail.connections.pubsub.exactly_once', true);
+            : (bool) $this->config->get('spoolrail.connections.pubsub.exactly_once', false);
         $receiveBatchSize = $this->positiveIntOption(
             $options,
             'receive_batch_size',
-            $this->config->integer('spoolrail.connections.pubsub.receive_batch_size', 10),
+            $this->config->integer('spoolrail.connections.pubsub.receive_batch_size', 25),
         );
         $subscriptions = $this->positiveIntOption($options, 'subscriptions', 1);
         $activeSubscriptions = $this->nonNegativeIntOption($options, 'active_subscriptions', $subscriptions);
@@ -264,7 +264,7 @@ class PubSubEmulatorAdapter implements DriverAdapter
             ? $context['emulator_host']
             : $this->emulatorHost();
         $messageOrdering = ($context['message_ordering'] ?? true) === true;
-        $exactlyOnce = ($context['exactly_once'] ?? true) === true;
+        $exactlyOnce = ($context['exactly_once'] ?? false) === true;
 
         $this->activateEmulatorConfig($projectId, $emulatorHost, $messageOrdering, $exactlyOnce);
         $connection = $this->spoolrail->connection('pubsub');
@@ -350,8 +350,8 @@ class PubSubEmulatorAdapter implements DriverAdapter
         string $projectId,
         string $emulatorHost,
         bool $messageOrdering = true,
-        bool $exactlyOnce = true,
-        int $receiveBatchSize = 10,
+        bool $exactlyOnce = false,
+        int $receiveBatchSize = 25,
         int $subscriptions = 1,
         int $activeSubscriptions = 1,
         bool $captureHandoffs = false,
