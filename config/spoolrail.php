@@ -92,8 +92,8 @@ return [
             'credentials' => env('SPOOLRAIL_GOOGLE_CREDENTIALS'),
             'endpoint' => env('SPOOLRAIL_GOOGLE_PUBSUB_ENDPOINT'),
             'message_ordering' => filter_var(env('SPOOLRAIL_PUBSUB_MESSAGE_ORDERING', true), FILTER_VALIDATE_BOOL),
-            'exactly_once' => filter_var(env('SPOOLRAIL_PUBSUB_EXACTLY_ONCE', true), FILTER_VALIDATE_BOOL),
-            'receive_batch_size' => (int) env('SPOOLRAIL_PUBSUB_RECEIVE_BATCH_SIZE', 10),
+            'exactly_once' => filter_var(env('SPOOLRAIL_PUBSUB_EXACTLY_ONCE', false), FILTER_VALIDATE_BOOL),
+            'receive_batch_size' => (int) env('SPOOLRAIL_PUBSUB_RECEIVE_BATCH_SIZE', 25),
             'acknowledgment_deadline' => (int) env('SPOOLRAIL_PUBSUB_ACKNOWLEDGMENT_DEADLINE', 30),
         ],
 
