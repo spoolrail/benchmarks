@@ -121,14 +121,12 @@ return [
     |
     | Subscriptions on one connection are distributed across this many child
     | processes. The idle wait is an advanced reactor tuning escape hatch.
-    | Repeated reports for one failure category are throttled by the cooldown.
     |
     */
 
     'consumer' => [
         'processes' => (int) env('SPOOLRAIL_CONSUMER_PROCESSES', 1),
         'idle_wait_milliseconds' => 100,
-        'exception_cooldown' => 300,
     ],
 
     /*
@@ -140,8 +138,6 @@ return [
     | changes. The connection defaults to Laravel's default database connection.
     | Concurrency allows different topics to publish at the same time. Publications
     | for each topic remain ordered within its broker connection. The default is one.
-    | Failed publication reports for the same row are throttled for the number
-    | of seconds configured below.
     |
     */
 
@@ -153,7 +149,6 @@ return [
             'publications' => 'outbox_publications',
             'locks' => 'outbox_locks',
         ],
-        'exception_cooldown' => 300,
     ],
 
     /*
@@ -176,5 +171,17 @@ return [
         'cache_store' => env('SPOOLRAIL_HANDOFF_IDEMPOTENCY_CACHE_STORE', env('CACHE_STORE', 'redis')),
         'expiry' => 600,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Exception Cooldown
+    |--------------------------------------------------------------------------
+    |
+    | Repeated failures with the same cause are reported at most once per this
+    | many seconds. Set this to zero to report every failure.
+    |
+    */
+
+    'exception_cooldown' => 60,
 
 ];
